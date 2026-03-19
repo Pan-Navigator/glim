@@ -1,0 +1,67 @@
+# robot_localization EKF for map -> odom transform
+#
+# This is a SECOND EKF instance that fuses:
+#   - GLIM's corrected odometry (XY, yaw) as absolute pose
+#   - IMU (pitch, roll, yaw rate) for gravity alignment
+#
+# The result is a map -> odom transform where:
+#   - XY and yaw come from GLIM's SLAM localization
+#   - Z, pitch, roll come from IMU gravity alignment (no drift)
+#
+# Run alongside your existing odom-level EKF.
+
+ekf_map:
+  ros__parameters:
+    frequency: 30.0
+    two_d_mode: false
+
+    # This EKF publishes map -> odom
+    map_frame: map
+    odom_frame: odom
+    base_link_frame: base_link
+    world_frame: map
+
+    # GLIM's map-corrected odometry as absolute pose input
+    # Uses only X, Y, yaw from GLIM (these are good)
+    # Ignores Z, roll, pitch from GLIM (these drift)
+    odom0: /glim_rosnode/odom_corrected
+    odom0_config: [true,  true,  false,   # x, y, z
+                    false, false, true,    # roll, pitch, yaw
+                    false, false, false,   # vx, vy, vz
+                    false, false, false,   # vroll, vpitch, vyaw
+                    false, false, false]   # ax, ay, az
+    odom0_differential: false
+    odom0_relative: false
+    odom0_queue_size: 10
+
+    # IMU for gravity-aligned pitch and roll
+    # Uses only roll, pitch, and angular velocities
+    # Z acceleration provides gravity reference
+    imu0: /os_cloud_node/imu
+    imu0_config: [false, false, false,    # x, y, z
+                   true,  true,  false,   # roll, pitch, yaw
+                   false, false, false,   # vx, vy, vz
+                   true,  true,  true,    # vroll, vpitch, vyaw
+                   true,  true,  true]    # ax, ay, az
+    imu0_differential: false
+    imu0_relative: false
+    imu0_queue_size: 100
+    imu0_remove_gravitational_acceleration: true
+
+    # Process noise - tune these for your platform
+    process_noise_covariance: [
+      1e-3, 0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,
+      0,    1e-3, 0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,
+      0,    0,    1e-3, 0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,
+      0,    0,    0,    1e-3, 0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,
+      0,    0,    0,    0,    1e-3, 0,    0,    0,    0,    0,    0,    0,    0,    0,    0,
+      0,    0,    0,    0,    0,    1e-3, 0,    0,    0,    0,    0,    0,    0,    0,    0,
+      0,    0,    0,    0,    0,    0,    1e-3, 0,    0,    0,    0,    0,    0,    0,    0,
+      0,    0,    0,    0,    0,    0,    0,    1e-3, 0,    0,    0,    0,    0,    0,    0,
+      0,    0,    0,    0,    0,    0,    0,    0,    1e-3, 0,    0,    0,    0,    0,    0,
+      0,    0,    0,    0,    0,    0,    0,    0,    0,    1e-3, 0,    0,    0,    0,    0,
+      0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    1e-3, 0,    0,    0,    0,
+      0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    1e-3, 0,    0,    0,
+      0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    1e-3, 0,    0,
+      0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    1e-3, 0,
+      0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    1e-3]
