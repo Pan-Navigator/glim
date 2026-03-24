@@ -53,6 +53,8 @@ private:
   double last_points_stamp;  ///< Timestamp of the last LiDAR frame
   double last_imu_stamp;     ///< Timestamp of the last IMU data
 
+  bool points_imu_warning_shown;  ///< Whether the points-IMU sync warning has been shown for the current gap
+
   // Scan duration estimation
   double estimated_scan_duration;             ///< Estimated scan duration
   std::vector<double> scan_duration_history;  ///< History of scan durations
