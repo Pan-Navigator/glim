@@ -27,6 +27,8 @@ TimeKeeper::TimeKeeper() {
   last_points_stamp = -1.0;
   last_imu_stamp = -1.0;
 
+  points_imu_warning_shown = false;
+
   estimated_scan_duration = -1.0;
   point_time_offset = 0.0;
 }
@@ -49,8 +51,14 @@ bool TimeKeeper::validate_imu_stamp(const double imu_stamp) {
 
   const double points_diff = imu_stamp - last_points_stamp;
   if (last_points_stamp > 0.0 && std::abs(points_diff) > 1.0) {
-    spdlog::warn("large time difference between points and imu!!");
-    spdlog::warn("points={:.6f} imu={:.6f} diff={:.6f}", last_points_stamp, imu_stamp, points_diff);
+    if (!points_imu_warning_shown) {
+      spdlog::warn("large time difference between points and imu!!");
+      spdlog::warn("points={:.6f} imu={:.6f} diff={:.6f}", last_points_stamp, imu_stamp, points_diff);
+      spdlog::warn("this may indicate a sensor sync issue or that point cloud processing is falling behind");
+      points_imu_warning_shown = true;
+    }
+  } else {
+    points_imu_warning_shown = false;
   }
 
   return true;
