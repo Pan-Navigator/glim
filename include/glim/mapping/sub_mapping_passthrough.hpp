@@ -60,6 +60,7 @@ private:
 
   std::vector<EstimationFrame::ConstPtr> odom_frames;
   std::vector<EstimationFrame::ConstPtr> keyframes;
+  Eigen::Isometry3d T_world_voxelmap;
   std::unique_ptr<VoxelMap> voxelmap;
   std::vector<size_t> num_voxels_history;
 

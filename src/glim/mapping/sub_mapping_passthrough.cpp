@@ -39,6 +39,7 @@ SubMappingPassthroughParams::~SubMappingPassthroughParams() {}
 SubMappingPassthrough::SubMappingPassthrough(const SubMappingPassthroughParams& params) : params(params) {
   submap_count = 0;
 
+  T_world_voxelmap.setIdentity();
   voxelmap.reset(new VoxelMap(params.submap_voxel_resolution));
   voxelmap->set_lru_horizon(std::numeric_limits<int>::max());
   voxelmap->set_lru_clear_cycle(std::numeric_limits<int>::max());
@@ -68,11 +69,17 @@ void SubMappingPassthrough::insert_frame(const EstimationFrame::ConstPtr& odom_f
 
   if (insert_as_keyframe) {
     Callbacks::on_new_keyframe(current, odom_frame);
+
+    // Anchor the voxel map to the first keyframe so points are accumulated in a
+    // local frame; voxel coords would overflow if the sensor is far from world origin.
+    if (keyframes.empty()) {
+      T_world_voxelmap = odom_frame->T_world_sensor();
+    }
+
     keyframes.emplace_back(odom_frame->clone_wo_points());
 
-    // Insert the current frame into the voxel map
-    // TODO: May need to consider accumulating points in a local frame to avoid voxel coord overflow
-    auto transformed = gtsam_points::transform(odom_frame->frame, odom_frame->T_world_sensor());
+    const Eigen::Isometry3d T_voxelmap_sensor = T_world_voxelmap.inverse() * odom_frame->T_world_sensor();
+    auto transformed = gtsam_points::transform(odom_frame->frame, T_voxelmap_sensor);
     voxelmap->insert(*transformed);
     num_voxels_history.emplace_back(voxelmap->num_voxels());
     logger->debug("num_voxels={}", voxelmap->num_voxels());
@@ -144,7 +151,7 @@ SubMap::Ptr SubMappingPassthrough::create_submap(bool force_create) const {
   submap->frames = odom_frames;
 
   auto merged = voxelmap->voxel_data();
-  submap->frame = gtsam_points::transform(merged, submap->T_world_origin.inverse());
+  submap->frame = gtsam_points::transform(merged, submap->T_world_origin.inverse() * T_world_voxelmap);
 
   if (params.submap_target_num_points > 0 && submap->frame->size() > params.submap_target_num_points) {
     std::mt19937 mt(submap_count * 643145 + submap->frame->size() * 4312);  // Just a random-like seed
