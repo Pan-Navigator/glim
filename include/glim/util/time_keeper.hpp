@@ -53,6 +53,9 @@ private:
   double last_points_stamp;  ///< Timestamp of the last LiDAR frame
   double last_imu_stamp;     ///< Timestamp of the last IMU data
 
+  int num_imu_since_last_scan;        ///< Number of IMU samples received since the last LiDAR frame
+  bool warned_imu_ahead_of_scan;      ///< Whether we already warned that IMU is running ahead of the latest LiDAR frame
+
   // Scan duration estimation
   double estimated_scan_duration;             ///< Estimated scan duration
   std::vector<double> scan_duration_history;  ///< History of scan durations

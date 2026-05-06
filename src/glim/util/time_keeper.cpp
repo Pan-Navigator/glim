@@ -27,6 +27,9 @@ TimeKeeper::TimeKeeper() {
   last_points_stamp = -1.0;
   last_imu_stamp = -1.0;
 
+  num_imu_since_last_scan = 0;
+  warned_imu_ahead_of_scan = false;
+
   estimated_scan_duration = -1.0;
   point_time_offset = 0.0;
 }
@@ -46,11 +49,13 @@ bool TimeKeeper::validate_imu_stamp(const double imu_stamp) {
     spdlog::warn("current={:.6f} last={:.6f} diff={:.6f}", imu_stamp, last_imu_stamp, imu_diff);
   }
   last_imu_stamp = imu_stamp;
+  num_imu_since_last_scan++;
 
   const double points_diff = imu_stamp - last_points_stamp;
-  if (last_points_stamp > 0.0 && std::abs(points_diff) > 1.0) {
-    spdlog::warn("large time difference between points and imu!!");
-    spdlog::warn("points={:.6f} imu={:.6f} diff={:.6f}", last_points_stamp, imu_stamp, points_diff);
+  if (last_points_stamp > 0.0 && points_diff > 1.0 && !warned_imu_ahead_of_scan) {
+    spdlog::warn("no LiDAR scan received in over {:.3f}s while IMU keeps streaming!!", points_diff);
+    spdlog::warn("last_scan={:.6f} latest_imu={:.6f}", last_points_stamp, imu_stamp);
+    warned_imu_ahead_of_scan = true;
   }
 
   return true;
@@ -89,6 +94,15 @@ bool TimeKeeper::process(const glim::RawPoints::Ptr& points) {
     spdlog::warn("large time gap between consecutive LiDAR frames!!");
     spdlog::warn("current={:.6f} last={:.6f} diff={:.6f}", points->stamp, last_points_stamp, time_diff);
   }
+
+  if (last_points_stamp > 0.0 && last_imu_stamp > 0.0) {
+    if (num_imu_since_last_scan == 0 || std::abs(last_imu_stamp - points->stamp) > 1.0) {
+      spdlog::warn("insufficient IMU samples between scans {:.6f} and {:.6f}!!", last_points_stamp, points->stamp);
+      spdlog::warn("num_imu={} latest_imu={:.6f}", num_imu_since_last_scan, last_imu_stamp);
+    }
+  }
+  num_imu_since_last_scan = 0;
+  warned_imu_ahead_of_scan = false;
 
   last_points_stamp = points->stamp;
 
