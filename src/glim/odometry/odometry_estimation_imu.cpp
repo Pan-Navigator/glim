@@ -383,6 +383,10 @@ void OdometryEstimationIMU::update_frames(int current, const gtsam::NonlinearFac
       Eigen::Vector3d v_world_imu = smoother->calculateEstimate<gtsam::Vector3>(V(i));
       Eigen::Matrix<double, 6, 1> imu_bias = smoother->calculateEstimate<gtsam::imuBias::ConstantBias>(B(i)).vector();
 
+      // Enforce planar motion: zero out roll and pitch, keep only yaw
+      const double yaw = std::atan2(T_world_imu.linear()(1, 0), T_world_imu.linear()(0, 0));
+      T_world_imu.linear() = Eigen::AngleAxisd(yaw, Eigen::Vector3d::UnitZ()).toRotationMatrix();
+
       frames[i]->T_world_imu = T_world_imu;
       frames[i]->T_world_lidar = T_world_imu * T_imu_lidar;
       frames[i]->v_world_imu = v_world_imu;
